@@ -80,9 +80,9 @@ pip install -r requirements.txt
 ```dotenv
 OPENAI_API_KEY=sk-...
 LLM_PROVIDER=openai
-STRATEGY_MODEL=gpt-5.6-luna
-RESPONSE_MODEL=gpt-5.6-luna
-TONE_MODEL=gpt-5.6-luna
+STRATEGY_MODEL=gpt-6-luna
+RESPONSE_MODEL=gpt-6-luna
+TONE_MODEL=gpt-6-luna
 ```
 
 起動:
@@ -146,6 +146,7 @@ Free Web Serviceは無通信時にスリープするため、最初のアクセ�
 | 変数 | 既定値 | 用途 |
 | --- | --- | --- |
 | `LLM_PROVIDER` | `openai` | LLMアダプター名 |
+| `OPENAI_CHAT_MODEL` | `gpt-6-luna` | 戦略選択・返答生成・口調補正に使う既定モデル |
 | `STRATEGY_MODEL` | `OPENAI_CHAT_MODEL`の値 | Strategy Selectorのモデル |
 | `RESPONSE_MODEL` | `OPENAI_CHAT_MODEL`の値 | Response Generatorのモデル |
 | `TONE_MODEL` | `OPENAI_CHAT_MODEL`の値 | Tone Correctorのモデル |

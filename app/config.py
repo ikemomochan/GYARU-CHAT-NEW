@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CHAT_MODEL = "gpt-6-luna"
 load_dotenv(PROJECT_ROOT / ".env")
 
 
@@ -98,7 +99,7 @@ def get_settings() -> Settings:
     if not llm_provider:
         raise ValueError("LLM_PROVIDER must not be blank")
 
-    legacy_chat_model = os.getenv("OPENAI_CHAT_MODEL", "gpt-5.6-luna")
+    legacy_chat_model = os.getenv("OPENAI_CHAT_MODEL", DEFAULT_CHAT_MODEL)
     reasoning_effort = os.getenv("OPENAI_REASONING_EFFORT", "low").lower()
     allowed_efforts = {"none", "low", "medium", "high", "xhigh", "max"}
     if reasoning_effort not in allowed_efforts:
@@ -114,9 +115,9 @@ def get_settings() -> Settings:
         tone_model=os.getenv("TONE_MODEL", legacy_chat_model),
         openai_api_key=os.getenv("OPENAI_API_KEY", ""),
         chat_model=legacy_chat_model,
-        style_model=os.getenv("OPENAI_STYLE_MODEL", "gpt-5.6-luna"),
-        memory_model=os.getenv("OPENAI_MEMORY_MODEL", "gpt-5.6-luna"),
-        summary_model=os.getenv("OPENAI_SUMMARY_MODEL", "gpt-5.6-luna"),
+        style_model=os.getenv("OPENAI_STYLE_MODEL", DEFAULT_CHAT_MODEL),
+        memory_model=os.getenv("OPENAI_MEMORY_MODEL", DEFAULT_CHAT_MODEL),
+        summary_model=os.getenv("OPENAI_SUMMARY_MODEL", DEFAULT_CHAT_MODEL),
         embedding_model=os.getenv(
             "OPENAI_EMBEDDING_MODEL", "text-embedding-3-small"
         ),
