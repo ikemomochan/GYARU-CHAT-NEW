@@ -4,13 +4,7 @@ const sendButton = document.querySelector("#send-button");
 const messagesElement = document.querySelector("#messages");
 const notice = document.querySelector("#notice");
 const statusLabel = document.querySelector("#status-label");
-const trialLabel = document.querySelector("#trial-label");
 const clearButton = document.querySelector("#clear-button");
-const trialLock = document.querySelector("#trial-lock");
-const trialLockMessage = document.querySelector("#trial-lock-message");
-const debugUnlockForm = document.querySelector("#debug-unlock-form");
-const debugAccessCode = document.querySelector("#debug-access-code");
-const debugUnlockMessage = document.querySelector("#debug-unlock-message");
 const usageNotice = document.querySelector("#usage-notice");
 const usageNoticeConfirm = document.querySelector("#usage-notice-confirm");
 
@@ -18,12 +12,29 @@ const USER_KEY = "mem0-chat-user-id";
 const CONVERSATION_KEY = "mem0-chat-conversation-id";
 const HISTORY_KEY = "mem0-chat-history";
 const RUNTIME_KEY = "mem0-chat-runtime-id";
-const TRIAL_USED_KEY = "ririmero-trial-used";
 const NOTICE_ACCEPTED_KEY = "ririmero-usage-notice";
-const NOTICE_VERSION = "20260816-v1";
+const NOTICE_VERSION = "demo-wiss2026-v1";
 const INITIAL_GREETING = "あーし、おしゃべり系ギャルのりりめろ💖いっぱい話そー";
 const REQUEST_TIMEOUT_MS = 90_000;
 let viewportUpdateFrame = 0;
+let messagesAtBottom = true;
+let messagesViewportWidth = messagesElement.clientWidth;
+let messagesViewportHeight = messagesElement.clientHeight;
+
+messagesElement.addEventListener("scroll", () => {
+  // Resizing can move the scroll position before ResizeObserver runs.
+  if (messagesElement.clientWidth !== messagesViewportWidth
+      || messagesElement.clientHeight !== messagesViewportHeight) return;
+  messagesAtBottom = messagesElement.scrollHeight - messagesElement.scrollTop
+    - messagesElement.clientHeight < 48;
+}, { passive: true });
+
+const messagesResizeObserver = new ResizeObserver(() => {
+  messagesViewportWidth = messagesElement.clientWidth;
+  messagesViewportHeight = messagesElement.clientHeight;
+  if (messagesAtBottom) scrollMessagesToBottom();
+});
+messagesResizeObserver.observe(messagesElement);
 
 function syncVisualViewport() {
   const viewport = window.visualViewport;
@@ -74,12 +85,7 @@ let conversationId = getOrCreateId(CONVERSATION_KEY);
 let history = loadHistory();
 let waiting = false;
 let noticeAccepted = localStorage.getItem(NOTICE_ACCEPTED_KEY) === NOTICE_VERSION;
-let trialReady = false;
-let trialLimit = 10;
-let trialRemaining = 0;
-let localTrialUsed = loadLocalTrialUsed();
-let trialLocked = false;
-let debugUnlimited = false;
+let serverReady = false;
 
 function loadHistory() {
   try {
@@ -95,13 +101,15 @@ function saveHistory() {
 }
 
 function scrollMessagesToBottom() {
-  messagesElement.scrollTop = messagesElement.scrollHeight;
+  messagesAtBottom = true;
+  messagesElement.scrollTo({ top: messagesElement.scrollHeight, behavior: "instant" });
 }
 
 function addMessage(role, content, meta = "") {
   const row = document.createElement("div");
   row.className = `message-row ${role}`;
   const body = document.createElement("div");
+  body.className = "message-body";
   const bubble = document.createElement("div");
   bubble.className = "bubble";
   bubble.textContent = content;
@@ -139,18 +147,8 @@ function setWaiting(value) {
   updateStatusLabel();
 }
 
-function loadLocalTrialUsed() {
-  const value = Number.parseInt(localStorage.getItem(TRIAL_USED_KEY) || "0", 10);
-  return Number.isFinite(value) && value > 0 ? value : 0;
-}
-
-function saveLocalTrialUsed(value) {
-  localTrialUsed = Math.max(localTrialUsed, value);
-  localStorage.setItem(TRIAL_USED_KEY, String(localTrialUsed));
-}
-
 function updateComposerAvailability() {
-  const unavailable = !noticeAccepted || !trialReady || trialLocked;
+  const unavailable = !noticeAccepted || !serverReady;
   input.disabled = unavailable;
   sendButton.disabled = waiting || unavailable;
 }
@@ -162,38 +160,7 @@ function updateUsageNotice() {
 }
 
 function updateStatusLabel() {
-  if (waiting) {
-    statusLabel.textContent = "返信を考え中…";
-  } else if (debugUnlimited) {
-    statusLabel.textContent = "実装者モード";
-  } else if (trialLocked) {
-    statusLabel.textContent = "体験終了";
-  } else {
-    statusLabel.textContent = "オンライン";
-  }
-}
-
-function applyTrialStatus(status) {
-  trialReady = true;
-  trialLimit = status.limit ?? trialLimit;
-  debugUnlimited = Boolean(status.debug_unlimited);
-  const serverRemaining = status.remaining ?? 0;
-  const serverUsed = status.used ?? Math.max(0, trialLimit - serverRemaining);
-  if (!debugUnlimited) saveLocalTrialUsed(serverUsed);
-  const effectiveUsed = Math.max(serverUsed, localTrialUsed);
-  trialRemaining = Math.max(0, trialLimit - effectiveUsed);
-  trialLocked = !debugUnlimited && (
-    Boolean(status.locked) || effectiveUsed >= trialLimit
-  );
-  trialLabel.textContent = debugUnlimited
-    ? "無制限 ∞"
-    : `残り ${trialRemaining} 回`;
-  trialLockMessage.textContent = `りりめろと話してくれてありがとー！この端末での${trialLimit}回分を使い切ったよ。`;
-  trialLock.classList.toggle("hidden", !trialLocked);
-  form.classList.toggle("hidden", trialLocked);
-  updateComposerAvailability();
-  updateStatusLabel();
-  if (trialLocked) window.requestAnimationFrame(scrollMessagesToBottom);
+  statusLabel.textContent = waiting ? "返信を考え中…" : "オンライン";
 }
 
 function resizeInput() {
@@ -210,30 +177,13 @@ async function loadConfig() {
     if (!config.api_key_configured) {
       showNotice(".env の OPENAI_API_KEY を設定してからメッセージを送ってください。 ");
     }
-    return true;
+    serverReady = true;
+    updateComposerAvailability();
+    updateStatusLabel();
   } catch {
     statusLabel.textContent = "サーバーに接続できません";
     showNotice("バックエンドとの接続を確認してください。");
-    return false;
   }
-}
-
-async function loadTrialStatus() {
-  try {
-    const response = await fetch("/api/trial/status");
-    if (!response.ok) throw new Error("trial status request failed");
-    applyTrialStatus(await response.json());
-  } catch {
-    trialReady = false;
-    updateComposerAvailability();
-    statusLabel.textContent = "利用状態を確認できません";
-    showNotice("体験版の利用状態を確認できませんでした。再読み込みしてみてね。");
-  }
-}
-
-async function initialize() {
-  updateComposerAvailability();
-  if (await loadConfig()) await loadTrialStatus();
 }
 
 function syncRuntime(config) {
@@ -254,18 +204,18 @@ function syncRuntime(config) {
 
 for (const message of history) addMessage(message.role, message.content);
 updateUsageNotice();
-initialize();
+loadConfig();
 
 usageNoticeConfirm.addEventListener("click", () => {
   localStorage.setItem(NOTICE_ACCEPTED_KEY, NOTICE_VERSION);
   noticeAccepted = true;
   updateUsageNotice();
-  if (trialReady && !trialLocked) input.focus();
+  if (serverReady) input.focus();
 });
 
 input.addEventListener("input", resizeInput);
 input.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing && event.keyCode !== 229) {
     event.preventDefault();
     form.requestSubmit();
   }
@@ -294,33 +244,10 @@ clearButton.addEventListener("click", async () => {
   showNotice("");
 });
 
-debugUnlockForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  debugUnlockMessage.textContent = "確認中…";
-  try {
-    const response = await fetch("/api/debug/unlock", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ access_code: debugAccessCode.value }),
-    });
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.detail || "解除できませんでした。");
-    }
-    debugAccessCode.value = "";
-    debugUnlockMessage.textContent = "";
-    applyTrialStatus(data);
-    showNotice("実装者モードに切り替えました。この端末では回数無制限です。");
-    input.focus();
-  } catch (error) {
-    debugUnlockMessage.textContent = error.message || "解除できませんでした。";
-  }
-});
-
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const message = input.value.trim();
-  if (!message || waiting) return;
+  if (!message || sendButton.disabled) return;
 
   showNotice("");
   const requestHistory = history.slice(-12);
@@ -357,12 +284,6 @@ form.addEventListener("submit", async (event) => {
       const apiDetail = typeof data.detail === "object"
         ? data.detail
         : { message: data.detail };
-      if (response.status === 403 && apiDetail.code === "trial_limit_reached") {
-        await loadTrialStatus();
-        const trialError = new Error(apiDetail.message || "体験版は終了しました。");
-        trialError.isTrialLimit = true;
-        throw trialError;
-      }
       const retryAfter = response.headers.get("Retry-After");
       const retryHint = retryAfter ? ` ${retryAfter}秒ほど待ってね。` : "";
       throw new Error(`${apiDetail.message || "応答に失敗しました。"}${retryHint}`);
@@ -371,32 +292,13 @@ form.addEventListener("submit", async (event) => {
     addMessage("assistant", data.reply);
     history.push({ role: "assistant", content: data.reply });
     saveHistory();
-    if (data.debug_unlimited) {
-      applyTrialStatus({
-        limit: trialLimit,
-        used: localTrialUsed,
-        remaining: trialRemaining,
-        locked: false,
-        debug_unlimited: true,
-      });
-    } else if (data.trial_remaining !== null) {
-      applyTrialStatus({
-        limit: trialLimit,
-        used: Math.max(0, trialLimit - data.trial_remaining),
-        remaining: data.trial_remaining,
-        locked: data.trial_locked,
-        debug_unlimited: false,
-      });
-    }
     if (data.warnings?.length) showNotice(data.warnings.join(" "));
   } catch (error) {
     const message = error.name === "AbortError"
       ? "90秒待っても返事がなかったから送信を止めたよ。もう一度試してみて。"
       : (error.message || "通信エラーが発生しました。");
     showNotice(message);
-    if (!error.isTrialLimit) {
-      addMessage("assistant", "ごめん、今うまく返せなかった。ちょい待ってもう一回送ってみて。 ");
-    }
+    addMessage("assistant", "ごめん、今うまく返せなかった。ちょい待ってもう一回送ってみて。 ");
   } finally {
     window.clearTimeout(timeoutId);
     typing.remove();

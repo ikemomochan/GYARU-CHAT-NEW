@@ -8,7 +8,7 @@
     />
     <meta name="theme-color" content="#e8faf7" />
     <title>GYARU-CHAT</title>
-    <link rel="stylesheet" href="/static/style.css?v=usage-notice-20260816" />
+    <link rel="stylesheet" href="/static/style.css?v=demo-wiss2026-2" />
   </head>
   <body>
     <main class="app-shell">
@@ -21,13 +21,11 @@
       >
         <div class="usage-notice-card">
           <div class="usage-notice-mark" aria-hidden="true">り</div>
-          <h2 id="usage-notice-title">はじめる前に読んでね！</h2>
+          <h2 id="usage-notice-title">Meet りりめろ！</h2>
           <ul>
-            <li>相談事が得意なAIだから、何か相談してみてね！</li>
-            <li>体験版だから10回だけ入力できるよ！</li>
-            <li>システムのURLをむやみに拡散しないでくれるとうれしいー</li>
-            <li>なんか入力送信できなくね？ってときはリロードしてみてね！</li>
-            <li>大勢が同時に使うと、システムの調子が悪くなることがあるよ、ごめんねー</li>
+            <li>最近の悩みや考えてることについて気軽に聞かせてね！</li>
+            <li>テキストのみのやりとりができるよ！</li>
+            <li>一度に大人数が起動すると、開けなくなることがあるよ！時間をおいてもう一回開いてみてね！</li>
           </ul>
           <button id="usage-notice-confirm" type="button">確認したよ</button>
         </div>
@@ -40,8 +38,6 @@
           <p>
             <span class="status-dot"></span>
             <span id="status-label">接続確認中</span>
-            <span class="status-separator">·</span>
-            <span id="trial-label">残り -- 回</span>
           </p>
         </div>
         <button id="clear-button" class="ghost-button" type="button">履歴を消す</button>
@@ -51,34 +47,7 @@
 
       <section id="messages" class="messages" aria-live="polite">
         <div class="message-row assistant">
-          <div class="bubble">
-            あーし、おしゃべり系ギャルのりりめろ💖いっぱい話そー
-          </div>
-        </div>
-      </section>
-
-      <section id="trial-lock" class="trial-lock hidden" aria-live="polite">
-        <div class="trial-card">
-          <div class="trial-icon" aria-hidden="true">♡</div>
-          <h2>体験版はここまで</h2>
-          <p id="trial-lock-message">りりめろと話してくれてありがとー！体験回数を使い切ったよ。</p>
-          <details>
-            <summary>実装者はこちら</summary>
-            <form id="debug-unlock-form" class="debug-unlock-form">
-              <label for="debug-access-code">実装者用コード</label>
-              <div>
-                <input
-                  id="debug-access-code"
-                  type="password"
-                  maxlength="256"
-                  autocomplete="current-password"
-                  required
-                />
-                <button type="submit">解除</button>
-              </div>
-              <p id="debug-unlock-message" class="debug-unlock-message"></p>
-            </form>
-          </details>
+          <div class="bubble">あーし、おしゃべり系ギャルのりりめろ💖いっぱい話そー</div>
         </div>
       </section>
 
@@ -98,6 +67,6 @@
         </button>
       </form>
     </main>
-    <script src="/static/app.js?v=usage-notice-20260816" defer></script>
+    <script src="/static/app.js?v=demo-wiss2026-2" defer></script>
 </body>
 </html>
